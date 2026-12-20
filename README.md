@@ -25,6 +25,13 @@ Run iOS and macOS on non-Apple ARM64 hardware through UEFI. UniXNU provides the 
 - **Page tables**: Hybrid **16 KiB CPU + 4 KiB GPU** (`CONFIG_XNU_ARM64_16K_PAGES=y`, default for `sheng`), with optional **4 KiB CPU** support (`CONFIG_XNU_ARM64_16K_PAGES=n`).
 - **Documentation**: [unixnu.com](https://unixnu.com) ([Port a device](https://unixnu.com/porting/), [Build and boot](https://unixnu.com/building)).
 
+> **OnePlus 8T fork.** This checkout is the `chizuki67889/UniXNU` fork used for
+> the OnePlus 8T (kebab) port. It carries Linux-host build fixes on top of
+> upstream: `UNIXNU_XCRUN`/`UNIXNU_TCSH` overrides for the toolchain wrapper and
+> the csh-based XNU scripts, and a `--dtb` argument for header v2 boot images
+> that the 8T ABL requires. The board repository is
+> [UniXNU-kebab](https://github.com/chizuki67889/UniXNU-kebab).
+
 ## Key Repositories
 
 | Repository | Contents |

@@ -47,7 +47,7 @@ while i<len(args):
     if os.path.isfile(tool):
         os.execv(tool,[tool]+args[i+1:])
     break
-os.execv('/usr/bin/xcrun',['/usr/bin/xcrun']+args)
+xcrun=os.environ.get('UNIXNU_XCRUN','/usr/bin/xcrun'); os.execv(xcrun,[xcrun]+args)
 ''')
         executable.chmod(0o755)
         selected = dict(UNIXNU_LOCAL_SDK=str(sdk), UNIXNU_LOCAL_TOOLS=str(tools),

@@ -152,6 +152,13 @@ def build(ctx, uefi, fd, dtb, ramdisk=None, output=None):
         kernel_path.write_bytes(kernel)
         candidate = scratch / 'boot.img'
         command = ['python3', mkbootimg, '--kernel', kernel_path, '--ramdisk', ramdisk_path, '-o', candidate]
+        # kebab: header v2 needs a dtb argument - the OnePlus 8T ABL rejects an
+        # image with an empty dtb field ("DTB image must not be empty") even
+        # though the same tree is appended to the kernel above.
+        if int(image.get('header_version', 0)) > 1:
+            dtb_path = scratch / 'device.dtb'
+            dtb_path.write_bytes(tree)
+            command += ['--dtb', str(dtb_path)]
         for key in MKBOOTIMG_FLAGS:
             if key in image:
                 command += [f'--{key}', str(image[key])]

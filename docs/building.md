@@ -205,7 +205,11 @@ The driver selects the Linux path from the host. It sets the toolchain environme
 
 `build-firehose.sh` compiles `libfirehose_kernel` without Xcode, `build-corecrypto-14.py` reads the corecrypto project with `scripts/pbxproj.py` instead of `plutil`, and the kernelcache is decoded with `lzfse`.
 
+The kebab fork also honours two overrides for a toolchain kept outside `/usr/bin`: `UNIXNU_XCRUN` selects the host `xcrun`/toolchain wrapper, and `UNIXNU_TCSH` selects the tcsh used for the csh-based `SETUP/config/doconf` script.
+
 The Linux path uses the same selected profiles, archive recipes and prelink checks. Record the host toolchain with the build result; device recipes may require additional SDK or image tools.
+
+When `bootimg.image.header_version` is above 1, this fork also writes the patched device tree next to the kernel and passes `--dtb` to `mkbootimg`; the OnePlus 8T ABL rejects a v2 image whose dtb field is empty even when the same tree is appended to the kernel.
 
 ## Commands
 

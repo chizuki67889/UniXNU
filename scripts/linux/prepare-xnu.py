@@ -9,6 +9,7 @@
 Each rewrite checks whether it is still needed, so both modes can run on every build.
 """
 from pathlib import Path
+import os
 import shutil
 import subprocess
 import sys
@@ -86,6 +87,17 @@ def rewrite_sources():
             text = text.replace('#include <sys/types.h>', '#include <sys/types.h>\n#include <sys/stat.h>', 1)
         tool.write_text(text)
         info('patched SETUP/kextsymboltool/kextsymboltool.c: lseek() on /dev/null is not a write error')
+
+    # SETUP/config/doconf is a C-shell script whose shebang points at /bin/csh; on this Linux host the
+    # tcsh binary lives in the workspace toolchain instead.
+    doconf = XNU / 'SETUP/config/doconf'
+    text = doconf.read_text()
+    if text.startswith('#!/bin/csh'):
+        tcsh = os.environ.get('UNIXNU_TCSH')
+        if not tcsh:
+            sys.exit('UNIXNU_TCSH must point at the host tcsh for SETUP/config/doconf')
+        doconf.write_text('#!' + tcsh + ' -f' + text[text.index('\n'):])
+        info('patched SETUP/config/doconf: use the Linux tcsh')
 
     (FAKEROOT / 'usr/include').mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / 'TargetConditionals.h', FAKEROOT / 'usr/include/TargetConditionals.h')
