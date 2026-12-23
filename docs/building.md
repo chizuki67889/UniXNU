@@ -209,7 +209,7 @@ The kebab fork also honours two overrides for a toolchain kept outside `/usr/bin
 
 The Linux path uses the same selected profiles, archive recipes and prelink checks. Record the host toolchain with the build result; device recipes may require additional SDK or image tools.
 
-When `bootimg.image.header_version` is above 1, this fork also writes the patched device tree next to the kernel and passes `--dtb` to `mkbootimg`; the OnePlus 8T ABL rejects a v2 image whose dtb field is empty even when the same tree is appended to the kernel.
+When `bootimg.image.header_version` is 2 and `append_dtb` is true, this fork also writes the patched device tree next to the kernel and passes `--dtb` to `mkbootimg`; the OnePlus 8T ABL rejects a v2 image whose dtb field is empty even when the same tree is appended to the kernel.
 
 ## Commands
 
