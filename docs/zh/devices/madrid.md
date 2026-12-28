@@ -4,347 +4,335 @@
 
 <div v-pre>
 
-iOS 27.0.1 适配。Madrid Art v2 真机只读核对内存、Android 引导交接与双屏。未验证替代固件启动。
+Fresh Art v2 hardware and kernel port for V57AP. Boot and peripheral operation require target evidence.
 
-源记录: [porting.toml](https://github.com/Logic-Studio/UniXNU-madrid/blob/2878878bb0aa69ca3aa23d5c31dcd0171b9297ca/porting.toml), `2878878bb0aa69ca3aa23d5c31dcd0171b9297ca`.
+源记录: [porting.toml](https://github.com/Logic-Studio/UniXNU-madrid/blob/f16845f2cc540dff22e35c11809ffc86f427178e/porting.toml), `f16845f2cc540dff22e35c11809ffc86f427178e`.
 
 本页按设备记录自动生成。
 
 | 部分 | 状态 |
 | --- | --- |
-| [配置](#configuration) | `host-verified` |
-| [固件与启动](#firmware) | `host-verified` |
-| [CPU 与中断](#cpu) | `planned` |
-| [内存与 DMA](#memory) | `planned` |
-| [存储与根卷](#storage) | `planned` |
-| [显示](#display) | `planned` |
-| [输入](#input) | `planned` |
-| [GPU](#gpu) | `planned` |
+| [配置](#configuration) | `implemented` |
+| [固件与启动](#firmware) | `implemented` |
+| [CPU 与中断](#cpu) | `implemented` |
+| [内存与 DMA](#memory) | `implemented` |
+| [存储与根卷](#storage) | `implemented` |
+| [显示](#display) | `implemented` |
+| [输入](#input) | `implemented` |
+| [GPU](#gpu) | `implemented` |
 | [网络](#network) | `planned` |
-| [音频](#audio) | `planned` |
-| [电源](#power) | `planned` |
-| [镜像组装](#packaging) | `planned` |
-| [诊断](#diagnostics) | `host-verified` |
+| [音频](#audio) | `implemented` |
+| [电源](#power) | `implemented` |
+| [镜像组装](#packaging) | `implemented` |
+| [诊断](#diagnostics) | `implemented` |
+| [camera](#camera) | `implemented` |
+| [sensors](#sensors) | `implemented` |
+| [video](#video) | `implemented` |
+| [baseband](#baseband) | `implemented` |
 
 ## 配置 {#configuration}
 
-`host-verified`
+`implemented`
 
-组件: `ArmDTPlatform`, `ArmCpu`, `DarwinBoot`, `XnuPrelink`.
+组件: `ArmDTPlatform`.
 
 ### 硬件与依赖 {#configuration-inputs}
 
-- SM8975 5176230，UniXNU 2d8ccca，iOS 27.0.1 24A446 的 iPhone17,1 身份
+- SM8975 SoC feed and the upstream arm64e and iOS 27 profiles.
 
 ### 配置 {#configuration-configuration}
 
-- Format 2，madrid\_ios27\_defconfig 与 madrid\_ios27\_4k\_defconfig，主机构建使用上游 v4 内嵌载荷格式
+- Resolve the device defconfig with a pinned Art common tree and no physical userdata fields.
 
 ### 操作步骤 {#configuration-procedure}
 
-- 在隔离的临时上游副本中解析本仓库的手机 profile，编译五个板级变体
+- Run python3 tools/check\_board.py and review the resolved patches and archive order.
 
 ### 开发经验 {#configuration-findings}
 
-- 构建机根据公开上游 fixture 与两份按摘要核验的输入临时生成 D93AP 映射，归档只包含汇总。按 DarwinBoot 的 32 MiB 放置规则验证首核页表。为 KC 启用 chained fixups 和分段重定位。集成 iPhone17,1 XnuPrelink 和双页大小 fileset 检查。ArmCpu 的六个弱变量（ArmCpu 13a27d4 新增外接显示活动状态）及无 GPU 配置的活动查询在本地绑定，原生模式使用源码初始化。使用上游 corecrypto 与 libpthread 归档配方。增加 iPhone 24A446 原生内核双页大小构建，独立于预链接。CI 跟踪上游 main。基线五份 DTB 通过，16K 和 4K 两组配置均核对 99 个补丁的顺序和摘要。模拟 ADT 为 D93AP，只有首核、GIC 和 timer
+- EFI and macOS kernel builds have independent workflows. The EFI workflow reuses the pinned UniXNU, SM8975 and QSH sources. QEMU-only test changes no longer rebuild XNU.
 
 ### 完成条件 {#configuration-completion}
 
-- 配置、静态树和模拟 ADT 的身份与资源检查通过
+- Match the locked source graph and the CPU code signing granule.
 
 ### 当前范围 {#configuration-limits}
 
-- 最小集合预链接通过。未验证常驻内存布局、固件或 arm64e 运行时 ABI
+- The selected OS identity alone cannot establish board compatibility.
 
 ### 下一步 {#configuration-next_action}
 
-- 核对 Image4 和 AMFI 依赖的 ABI 与注册顺序
-- 并行核实固件内存图与 CPU 特性
+- Revalidate the CLI graph whenever upstream pins change.
 
 ### 证据 {#configuration-evidence}
 
-- `host`: [Actions 50506372654 两组 arm64e 最终链接均成功，boot\_args 布局与 Mach-O 入口检查通过](https://github.com/Logic-Studio/UniXNU-madrid/blob/2878878bb0aa69ca3aa23d5c31dcd0171b9297ca/docs/kernel.md)
-  Command: <code>bash UniXNU-madrid/tools/kernel.sh unixnu-upstream UniXNU-sm8975-common madrid_ios27_defconfig</code>. Revision: `f9a4136c990283480627a811958165ac9cca70b4`.
-- `host`: [在隔离副本中用 UniXNU 0f59c67 和 Madrid 本地 iOS profile 解析到 93 条补丁路径。早期试验未应用补丁。](https://github.com/Logic-Studio/UniXNU-madrid/blob/2878878bb0aa69ca3aa23d5c31dcd0171b9297ca/docs/roadmap.md)
-  Command: <code>python3 -c "import sys,tempfile,pathlib; sys.path.insert(0,'tools'); import check_board as b; b.UPSTREAM='0f59c6709de4cab67de1e0dc5e69942ebda2d3d5'; t=tempfile.TemporaryDirectory(); p=pathlib.Path; b.resolve(p(t.name),p('../out/upstream-0f59c67').resolve(),p('../UniXNU-sm8975-common').resolve())" </code>. Revision: `8819a879cafe04186fc8dd342baa2bff69c878ff`.
-- `host`: [双配置、93 条有序补丁摘要、DTB 和临时 ADT 验证通过，缺少 RAM 的真实树拒绝 ADT 生成](https://github.com/Logic-Studio/UniXNU-madrid/blob/2878878bb0aa69ca3aa23d5c31dcd0171b9297ca/tools/check_board.py)
-  Command: <code>python3 tools/check_board.py --soc ../UniXNU-sm8975-common --upstream ../unixnu-upstream</code>. Revision: `ccf33ec3aef8858c63e894fc33b666eb5ab76661`.
+- `source`: [The selected board resolves to V57AP with 107 ordered patches and an explicit IOAudio2 ABI provider.](https://github.com/Logic-Studio/UniXNU-madrid/blob/f16845f2cc540dff22e35c11809ffc86f427178e/board.toml)
 
 ## 固件与启动 {#firmware}
 
-`host-verified`
+`implemented`
 
 组件: `DarwinBoot`.
 
 ### 硬件与依赖 {#firmware-inputs}
 
-- uefi、uefi\_dtb、xbl\_config、cpucp\_dtb
+- Madrid full OTA OS4.0.31.0.XEOCNXM and Apple iPhone18,3 build 24A446.
 
 ### 配置 {#firmware-configuration}
 
-- 原厂 ELF 仅作离线输入
-- QEMU 使用原版 DarwinBoot、合成 Mach-O 和独立虚拟内存图
+- Select the Art v2 base with Qualcomm ID 707 and overlay index zero.
 
 ### 操作步骤 {#firmware-procedure}
 
-- 用 trees.py 解码内嵌 FDT
-- 比对两次只读采集与原厂清单
+- Reconstruct only boot, init\_boot, vendor\_boot and dtbo, then compare component hashes against the restore manifest.
 
 ### 开发经验 {#firmware-findings}
 
-- QEMU 中两种载荷均经 DarwinBoot 到达 EL1 合成入口
-- Android 交接的 initrd 由运行树与 iomem 共同确认，FDT 物理地址和 EFI 内存图仍未知
+- The OTA ledger now covers 55 EROFS files. The four new Art v2 codec profiles yield eight common nonsecure video modes. All 51 existing file entries, PAS segments and SSC records are unchanged.
 
 ### 完成条件 {#firmware-completion}
 
-- 能解释固件选择及 RAM 交接
+- Match OTA operation and partition digests, restore pins and fileset IDs.
 
 ### 当前范围 {#firmware-limits}
 
-- 原厂 UEFI 存在不代表可临时启动
+- The UEFI handoff is unobserved. Presence of a firmware file does not identify the fitted part.
 
 ### 下一步 {#firmware-next_action}
 
-- 确认原厂交接寄存器、内存图与正常启动保障
+- Check a target handoff for the actual silicon revision, memory and device identity.
 
 ### 证据 {#firmware-evidence}
 
-- `host`: [QEMU virt 经 /chosen 和 v4 BootShim 交接均通过，PC 0x42000000，x0 0x42004000。未执行 XNU。](https://github.com/Logic-Studio/uefi-madrid/actions/runs/50478755361)
-  Command: <code>cd ../uefi-madrid &amp;&amp; python3 tools/handoff.py</code>. Revision: `1e87c05ca55da0feea87c8dc1f50339b04d07193`.
-- `source`: [两版各 23 份辅助 FDT，按索引哈希匹配](https://github.com/Logic-Studio/UniXNU-madrid/blob/2878878bb0aa69ca3aa23d5c31dcd0171b9297ca/evidence/firmware.json)
-- `device`: [Android 交接的 initrd 由运行树与 iomem 共同确认，FDT 物理地址和 EFI 内存图仍未知](https://github.com/Logic-Studio/UniXNU-madrid/blob/2878878bb0aa69ca3aa23d5c31dcd0171b9297ca/evidence/runtime.json)
-  Command: <code>python3 -B tools/runtime.py --collect</code>. Revision: `3234670ad8a35edcff2d84c5388984cddc35f989`.
+- `source`: [Four base FDTs share one overlay. V57AP exposes all twelve selected roots in its 301-entry collection.](https://github.com/Logic-Studio/UniXNU-madrid/blob/f16845f2cc540dff22e35c11809ffc86f427178e/evidence/stock.json)
 
 ## CPU 与中断 {#cpu}
 
-`planned`
+`implemented`
+
+组件: `ArmCpu`.
 
 ### 硬件与依赖 {#cpu-inputs}
 
-- ARMv8 CPU、GICv3、PSCI
+- Art GICv3, 19.2 MHz timer, eight possible CPU addresses.
 
 ### 配置 {#cpu-configuration}
 
-- 原厂 CPU reg 0 到 0x700
+- Expose CPU0, the GIC and the timer. Keep secondary CPUs disabled.
 
 ### 操作步骤 {#cpu-procedure}
 
-- 比对八份合并树的 CPU、中断与 timer
-- 比对两次只读采集与原厂清单
+- Compile the hardware tree and verify the enabled ADT children with a temporary memory fixture.
 
 ### 开发经验 {#cpu-findings}
 
-- 8 核在线，MIDR 分为 3、3、2 三组，4 KiB 页，运行树 timer 19.2 MHz
+- The kernel audit requires video format and request checks. The code bounds dimensions before rounding and uses 64-bit integer products for fractional frame-rate and block limits.
 
 ### 完成条件 {#cpu-completion}
 
-- 实际核心拓扑和计时与描述相符
+- Verify delivery of the boot CPU timer interrupt and stable scheduling.
 
 ### 当前范围 {#cpu-limits}
 
-- 无运行时亲和性数据
+- PSCI secondary entry and power states have no measured handoff.
 
 ### 下一步 {#cpu-next_action}
 
-- 核实 MPIDR 与 CNTFRQ
+- Capture timer and GIC state from the exact board before enabling another CPU.
 
 ### 证据 {#cpu-evidence}
 
-- `source`: [8 个节点且 timer 为 19.2 MHz，GIC 中断为三个单元](https://github.com/Logic-Studio/UniXNU-madrid/blob/2878878bb0aa69ca3aa23d5c31dcd0171b9297ca/evidence/hardware.json)
-- `device`: [8 核在线，MIDR 分为 3、3、2 三组，4 KiB 页，运行树 timer 19.2 MHz](https://github.com/Logic-Studio/UniXNU-madrid/blob/2878878bb0aa69ca3aa23d5c31dcd0171b9297ca/evidence/runtime.json)
-  Command: <code>python3 -B tools/runtime.py --collect</code>. Revision: `3234670ad8a35edcff2d84c5388984cddc35f989`.
+- `source`: [The ArmCpu weak providers need storage at link time. A board patch defines them without initiating an idle transition.](https://github.com/Logic-Studio/UniXNU-madrid/blob/f16845f2cc540dff22e35c11809ffc86f427178e/patches/xnu/madrid-armcpu.patch)
+- `host`: [Both kernels passed segment bounds and stack checks. DEVELOPMENT has the counter, RELEASE does not. Full prelink failed separately.](https://github.com/Logic-Studio/UniXNU-madrid/actions/runs/52127360940/job/161185899101)
+  Command: <code>bash tools/build.sh reference</code>. Revision: `5647a5018f40ec169c7a880fb4f01b457fa70dbd`.
 
 ## 内存与 DMA {#memory}
 
-`planned`
+`implemented`
+
+组件: `ArmSmmu4K`.
 
 ### 硬件与依赖 {#memory-inputs}
 
-- memory 与 reserved-memory
+- Stock Art v2 reserved-memory node and upstream 4 KiB SMMU table builder.
 
 ### 配置 {#memory-configuration}
 
-- 左闭右开，usable\_ram 未赋值
+- Keep physical exclusions separate from IOVA pools and reject any invented DRAM bank.
 
 ### 操作步骤 {#memory-procedure}
 
-- 对 64 个静态区排序查重叠
-- 比对两次只读采集与原厂清单
+- Regenerate the exclusions with tools/reservations.py and compare with --check.
 
 ### 开发经验 {#memory-findings}
 
-- 运行树主内存 22 对记录对应 20 段 System RAM，14 个 CMA 池共 530 MiB，单靠保留段覆盖无法确定显示池地址
+- The extracted map contains 64 fixed and 12 dynamically allocated reservations. The OTA omits populated RAM banks.
 
 ### 完成条件 {#memory-completion}
 
-- 运行时内存边界完整且保留集合已确认
+- Compare reservations with the firmware memory map and verify allocator ownership.
 
 ### 当前范围 {#memory-limits}
 
-- 未取得带名称的物理基址，推算结果不用于内存分配
+- The synthetic ADT is a serialization test and must never be packaged.
 
 ### 下一步 {#memory-next_action}
 
-- 核对带名称的动态保留区基址和固件占用
+- Obtain real DRAM extents and boot-time exclusions.
 
 ### 证据 {#memory-evidence}
 
-- `source`: [静态区没有重叠，另有 12 个动态区及 1 个其他节点](https://github.com/Logic-Studio/UniXNU-madrid/blob/2878878bb0aa69ca3aa23d5c31dcd0171b9297ca/evidence/memory-map.json)
-- `device`: [运行树主内存 22 对记录对应 20 段 System RAM，14 个 CMA 池共 530 MiB](https://github.com/Logic-Studio/UniXNU-madrid/blob/2878878bb0aa69ca3aa23d5c31dcd0171b9297ca/evidence/runtime.json)
-  Command: <code>python3 -B tools/runtime.py --collect</code>. Revision: `6181540eca6c462b00406f0cec5f4288514527e0`.
+- `source`: [The extracted map contains 64 fixed and 12 dynamically allocated reservations. The OTA omits populated RAM banks.](https://github.com/Logic-Studio/UniXNU-madrid/blob/f16845f2cc540dff22e35c11809ffc86f427178e/dts/madrid-reserved.dtsi)
 
 ## 存储与根卷 {#storage}
 
-`planned`
+`implemented`
 
 ### 硬件与依赖 {#storage-inputs}
 
-- UFS 与应用 SMMU
+- LUN 0 GPT pair for the 16 GB and 1 TB variant and LUN 4 A/B partition tables.
 
 ### 配置 {#storage-configuration}
 
-- 只记录 std、mcq、ice
+- Keep the sda36 reference isolated from the active board configuration.
 
 ### 操作步骤 {#storage-procedure}
 
-- 解析 iommus 引用
+- Pass compact primary and backup captures for both LUNs to package/check.py with the explicit variant.
 
 ### 开发经验 {#storage-findings}
 
-- apps SMMU 在 0x2e00000，SID 为 0x60
+- Regenerating the 44-rail map preserves UFS vccq sharing, PHY supplies and the 4 KiB DMA exclusion. All 51 UFS comparisons still pass.
 
 ### 完成条件 {#storage-completion}
 
-- RAM 根卷隔离与无持久化写入经核实
+- Validate the actual GPT pair, UFS link and read-only volume identity.
 
 ### 当前范围 {#storage-limits}
 
-- 未启用任何存储驱动
+- The current default has no physical write window or active storage controller.
 
 ### 下一步 {#storage-next_action}
 
-- 核对 UFS 中断格式和 RAM 根卷容量条件
+- Capture layout metadata from a verified Madrid unit of this capacity.
 
 ### 证据 {#storage-evidence}
 
-- `source`: [apps SMMU 在 0x2e00000，SID 为 0x60](https://github.com/Logic-Studio/UniXNU-madrid/blob/2878878bb0aa69ca3aa23d5c31dcd0171b9297ca/evidence/hardware.json)
+- `source`: [The reference inclusive bounds give 252954611 sectors. Both CRCs and complete partition arrays must agree.](https://github.com/Logic-Studio/UniXNU-madrid/blob/f16845f2cc540dff22e35c11809ffc86f427178e/package/layout.toml)
 
 ## 显示 {#display}
 
-`planned`
+`implemented`
+
+组件: `GopFramebuffer`.
 
 ### 硬件与依赖 {#display-inputs}
 
-- HFI DSI 与面板时序
+- DSI-1 at 1208 by 2624 and DSI-2 at 596 by 976.
 
 ### 配置 {#display-configuration}
 
-- 区分面板时序、Android 合成缓冲和启动扫描缓冲
+- Validate linear BGRA8 frames and independent APPS SMMU mappings for the two DSI connectors.
 
 ### 操作步骤 {#display-procedure}
 
-- 读取六个 Madrid 面板节点
-- 比对两次只读采集与原厂清单
+- Exercise both connectors at 24, 30, 60, 90 and 120 Hz and reject swapped surfaces.
 
 ### 开发经验 {#display-findings}
 
-- 主背屏面板名已确认。Android AB24 合成缓冲的行跨度分别为 1216 和 640 像素。显示堆关联 200 MiB 动态池，SDE 地址不能直接用于扫描
+- The new VIDC tests include the 1208 by 2624 and 596 by 976 dimensions. Input orientation can swap only because all four selected codec XMLs declare that capability. No shared SDE or VIDC mappings were installed.
 
 ### 完成条件 {#display-completion}
 
-- 取得实际主屏型号、格式与 stride
+- Confirm mode transitions and concurrent scanout on both panels.
 
 ### 当前范围 {#display-limits}
 
-- 六组电源组合已观察，Android 图形参数不能证明固件显示交接
+- The nonsecure checker restricts IOVAs to 32 bits. No SMMU installation, regulator requests, DSI power sequence or panel initialization was performed.
 
 ### 下一步 {#display-next_action}
 
-- 确认启动扫描缓冲地址、格式与行跨度
+- Verify handoff panel revision, regulator sequencing and actual link stability.
 
 ### 证据 {#display-evidence}
 
-- `source`: [正屏 1208×2624，背屏 596×976](https://github.com/Logic-Studio/UniXNU-madrid/blob/2878878bb0aa69ca3aa23d5c31dcd0171b9297ca/evidence/hardware.json)
-- `device`: [主背屏面板名已确认。Android AB24 合成缓冲的行跨度分别为 1216 和 640 像素](https://github.com/Logic-Studio/UniXNU-madrid/blob/2878878bb0aa69ca3aa23d5c31dcd0171b9297ca/evidence/runtime.json)
-  Command: <code>python3 -B tools/runtime.py --collect</code>. Revision: `6181540eca6c462b00406f0cec5f4288514527e0`.
+- `source`: [The links share controller references and need independent panel and TE selection.](https://github.com/Logic-Studio/UniXNU-madrid/blob/f16845f2cc540dff22e35c11809ffc86f427178e/drivers/MadridDisplay.cpp)
 
 ## 输入 {#input}
 
-`planned`
+`implemented`
+
+组件: `QcomGeniSpi`.
 
 ### 硬件与依赖 {#input-inputs}
 
-- 两路 GENI SPI 与 TLMM
+- Goodix GT9926 and GT9615 on separate GENI controllers.
 
 ### 配置 {#input-configuration}
 
-- 主屏 Input\_0 竖屏坐标按 100 单位每像素换算
+- Bind each chip to its panel and guard the SPI metadata read on clocks and controller identity.
 
 ### 操作步骤 {#input-procedure}
 
-- 解析 GPIO 引用并比对输入范围，逐点匹配主屏五个目标
+- Exercise both rotation maps across the complete rear sensor grid and test invalid coordinates.
 
 ### 开发经验 {#input-findings}
 
-- 主屏五点方向一致，横轴向右、纵轴向下。GT9926 与 GT9615 各有独立 SPI 控制器
+- The new admission tests do not connect the VIDC client to either touch controller. Both Goodix identities, six files and point fixtures are unchanged.
 
 ### 完成条件 {#input-completion}
 
-- 正背屏控制器和实际输入映射得到确认
+- Calibrate raw coordinates and verify contact down, move and lift on both panels.
 
 ### 当前范围 {#input-limits}
 
-- 未验证触控固件与背屏触控方向
+- No on-device calibration, panel power, IRQ acknowledgement, proprietary extended frame or HID delivery is confirmed. The FIFO entry points require the provider to configure clocks and chip select first.
 
 ### 下一步 {#input-next_action}
 
-- 核对控制器身份与固件版本
+- Compare real contact reports with the guarded transforms.
 
 ### 证据 {#input-evidence}
 
-- `source`: [GT9926 与 GT9615 各有独立 SPI 控制器](https://github.com/Logic-Studio/UniXNU-madrid/blob/2878878bb0aa69ca3aa23d5c31dcd0171b9297ca/evidence/hardware.json)
-- `source`: [主屏五点与六组显示电源状态已记录，背屏触控跳过](https://github.com/Logic-Studio/UniXNU-madrid/blob/2878878bb0aa69ca3aa23d5c31dcd0171b9297ca/docs/runtime.md)
+- `source`: [The rear controller reports 976 by 596. The same orientation as the front panel would misroute touches.](https://github.com/Logic-Studio/UniXNU-madrid/blob/f16845f2cc540dff22e35c11809ffc86f427178e/drivers/Madrid.c)
 
 ## GPU {#gpu}
 
-`planned`
+`implemented`
+
+组件: `ArmSmmu4K`.
 
 ### 硬件与依赖 {#gpu-inputs}
 
-- KGSL 与 GPU SMMU
+- Adreno 850 v2 ID 0x44051401, 16 KiB CPU ownership and 4 KiB GPU translations.
 
 ### 配置 {#gpu-configuration}
 
-- 每个基础树独立记录 chipid
+- Select the native Metal backend and build inactive non-executable, unprivileged tables.
 
 ### 操作步骤 {#gpu-procedure}
 
-- 对照四组 msm-id 和 GPU compatible
-- 比对两次只读采集与原厂清单
+- Walk every read-only GPU leaf across a 1 GiB transition, fragmented backing and a second surface above 4 GiB. Check guard pages, token identity, producer completion and range rejection.
 
 ### 开发经验 {#gpu-findings}
 
-- GPU 0x44051401 与 soc\_id 707、2.0、dtb\_idx 0 共同确认 Art v2
+- Each VIDC data range is local to its SID. Equal IOVAs across the separate bitstream and pixel contexts are valid. The GPU remains separate and requires its own ownership checks.
 
 ### 完成条件 {#gpu-completion}
 
-- 明确当前硬件修订和固件接口
+- Validate GPU identity, context ownership, submission, fences and scanout on Art v2.
 
 ### 当前范围 {#gpu-limits}
 
-- 没有 GPU 驱动
+- There is no active 850 context or accelerated Metal runtime.
 
 ### 下一步 {#gpu-next_action}
 
-- 核实 GPU 固件和实际 IOMMU 交接条件
+- Qualify a native Adreno 850 provider with the measured stream mapping.
 
 ### 证据 {#gpu-evidence}
 
-- `host`: [QEMU virt 经 /chosen 和 v4 BootShim 交接均通过，PC 0x42000000，x0 0x42004000。未执行 XNU。](https://github.com/Logic-Studio/uefi-madrid/actions/runs/50478755361)
-  Command: <code>cd ../uefi-madrid &amp;&amp; python3 tools/handoff.py</code>. Revision: `1e87c05ca55da0feea87c8dc1f50339b04d07193`.
-- `source`: [两个修订 ID 为 0x44051400 和 0x44051401](https://github.com/Logic-Studio/UniXNU-madrid/blob/2878878bb0aa69ca3aa23d5c31dcd0171b9297ca/evidence/firmware.json)
-- `device`: [GPU 0x44051401 与 soc\_id 707、2.0、dtb\_idx 0 共同确认 Art v2](https://github.com/Logic-Studio/UniXNU-madrid/blob/2878878bb0aa69ca3aa23d5c31dcd0171b9297ca/evidence/runtime.json)
-  Command: <code>python3 -B tools/runtime.py --collect</code>. Revision: `3234670ad8a35edcff2d84c5388984cddc35f989`.
+- `source`: [The currently catalogued NativeMetal chain pulls in a different Adreno platform. Madrid does not enable those providers.](https://github.com/Logic-Studio/UniXNU-madrid/blob/f16845f2cc540dff22e35c11809ffc86f427178e/drivers/Madrid.c)
 
 ## 网络 {#network}
 
@@ -352,181 +340,348 @@ iOS 27.0.1 适配。Madrid Art v2 真机只读核对内存、Android 引导交�
 
 ### 硬件与依赖 {#network-inputs}
 
-- PCIe、CNSS、蓝牙
+- CNSS reserved memory request from the stock tree.
 
 ### 配置 {#network-configuration}
 
-- 保留控制器状态
+- Retain the reservation without advertising an active network endpoint.
 
 ### 操作步骤 {#network-procedure}
 
-- 比对 cnss-fig 和 bt\_fig
+- Compare the generated reservation map with the stock overlay.
 
 ### 开发经验 {#network-findings}
 
-- 发现 wcn8850-bt 兼容串
+- The allocation request does not specify a working WLAN transport.
 
 ### 完成条件 {#network-completion}
 
-- 总线枚举与固件版本可追溯
+- Validate the board bus, firmware, MAC and packet flow.
 
 ### 当前范围 {#network-limits}
 
-- 无线型号未实测
+- There is no verified wireless transport.
 
 ### 下一步 {#network-next_action}
 
-- 核对 PCIe 设备身份
+- Identify the exact CNSS provider and power constraints.
 
 ### 证据 {#network-evidence}
 
-- `source`: [发现 wcn8850-bt 兼容串](https://github.com/Logic-Studio/UniXNU-madrid/blob/2878878bb0aa69ca3aa23d5c31dcd0171b9297ca/evidence/hardware.json)
+- `source`: [The allocation request does not specify a working WLAN transport.](https://github.com/Logic-Studio/UniXNU-madrid/blob/f16845f2cc540dff22e35c11809ffc86f427178e/dts/madrid-reserved.dtsi)
 
 ## 音频 {#audio}
 
-`planned`
+`implemented`
+
+组件: `NativeIOA2Audio`.
 
 ### 硬件与依赖 {#audio-inputs}
 
-- LPASS CDC 与 TFA98xx
+- Three TFA98xx devices, an Awinic haptic\_hv and V57AP IOAudio2.
 
 ### 配置 {#audio-configuration}
 
-- 按总线位置记录
+- Select the 24A446 binding and require all three amplifiers before publication.
 
 ### 操作步骤 {#audio-procedure}
 
-- 对照 I²C 子节点
+- Exercise the early rejection cases and publish into an isolated host callback sink.
 
 ### 开发经验 {#audio-findings}
 
-- 三个功放地址为 0x34、0x35、0x36
+- The XML reader selects video MIME entries only. Existing NativeIOA2Audio, TFA and Awinic checks passed against the updated 55-file inventory.
 
 ### 完成条件 {#audio-completion}
 
-- 确认音频拓扑与实际 codec
+- Validate all binding slots, PCM streaming and motor cancellation.
 
 ### 当前范围 {#audio-limits}
 
-- 未实现音频
+- Hardware DSP, routing and actuator providers are not running.
 
 ### 下一步 {#audio-next_action}
 
-- 核对 codec 选择与 DSP 依赖
+- Qualify PCM clocks, reset ordering and Awinic calibration on the board.
 
 ### 证据 {#audio-evidence}
 
-- `source`: [三个功放地址为 0x34、0x35、0x36](https://github.com/Logic-Studio/UniXNU-madrid/blob/2878878bb0aa69ca3aa23d5c31dcd0171b9297ca/evidence/hardware.json)
+- `source`: [The speaker path requires mask 7. The independent actuator needs a complete operations table and never implies firmware readiness.](https://github.com/Logic-Studio/UniXNU-madrid/blob/f16845f2cc540dff22e35c11809ffc86f427178e/drivers/Madrid.c)
+- `host`: [The post-build donor check verified all 197 IOAudio2Device vtable slots. The verified assembly matched the kernel build input. The overall job failed separately on signing and prelink.](https://github.com/Logic-Studio/UniXNU-madrid/actions/runs/52124664241/job/161177322879)
+  Command: <code>bash tools/build.sh audio</code>. Revision: `c23ee297da5cc966886bfaf3de120ac9d6226582`.
+- `host`: [All 197 slots matched. The validated assembly was byte-identical to the compiled input.](https://github.com/Logic-Studio/UniXNU-madrid/actions/runs/52127360940/job/161185899101)
+  Command: <code>bash tools/build.sh audio</code>. Revision: `5647a5018f40ec169c7a880fb4f01b457fa70dbd`.
 
 ## 电源 {#power}
 
-`planned`
+`implemented`
 
 ### 硬件与依赖 {#power-inputs}
 
-- PMK8850 与 BQ27Z561
+- Art reset lines, platform callbacks and PSCI SMC conduit.
 
 ### 配置 {#power-configuration}
 
-- 区分主从 I²C 控制器
+- Keep the unsupported PMGR and secondary CPU paths disabled.
 
 ### 操作步骤 {#power-procedure}
 
-- 读取电量计子节点
+- Inspect the resolved XNU environment and release diagnostics guards.
 
 ### 开发经验 {#power-findings}
 
-- 两路地址同为 0x55，父总线不同
+- The generated graph includes SDE CX, DCX, MX and MXC. Four new edges share one existing regulator and add three providers. OTAs and local graph checks agree on 53 supply links, 16 consumers and 44 regulators.
 
 ### 完成条件 {#power-completion}
 
-- 供电和热保护条件经过验证
+- Measure suspend, resume and thermal behavior within board limits.
 
 ### 当前范围 {#power-limits}
 
-- 未配置电源管理
+- No regulator vote or sleep state is qualified.
 
 ### 下一步 {#power-next_action}
 
-- 整理温度监控和被动保护要求
+- Obtain provider-specific clock, reset and rail sequencing.
 
 ### 证据 {#power-evidence}
 
-- `source`: [两路地址同为 0x55，父总线不同](https://github.com/Logic-Studio/UniXNU-madrid/blob/2878878bb0aa69ca3aa23d5c31dcd0171b9297ca/evidence/hardware.json)
+- `source`: [Board callback storage establishes a static interface without declaring display or GPU activity.](https://github.com/Logic-Studio/UniXNU-madrid/blob/f16845f2cc540dff22e35c11809ffc86f427178e/configs/madrid_defconfig)
 
 ## 镜像组装 {#packaging}
 
-`planned`
+`implemented`
+
+组件: `XnuPrelink`, `DarwinBoot`.
 
 ### 硬件与依赖 {#packaging-inputs}
 
-- 两份固定 OTA 前缀
+- Android v4 slots, DarwinBoot and the V57AP RELEASE LTO reference.
 
 ### 配置 {#packaging-configuration}
 
-- 仅允许离线还原 11 个分区
+- Limit the padded image to 100597760 bytes and independently account for any trailer.
 
 ### 操作步骤 {#packaging-procedure}
 
-- 校验操作及最终分区摘要并解码镜像头
+- Check the actual v4 file and final encoded kernel\_args with package/check.py. Keep strict prelink enabled.
 
 ### 开发经验 {#packaging-findings}
 
-- boot 内核体相同，vendor\_boot DTB 偏移有差异
+- The kernel now includes only computed VIDC limits. The QEMU fixture uses a 16 GiB plus 2 MiB invalid ADT and separate valid but unavailable controls. Neither the carrier OTA nor its video XMLs are embedded.
 
 ### 完成条件 {#packaging-completion}
 
-- 两版输入可重复核验
+- Produce a verified EFI driver, native and reference kernels, strict prelink and an in-budget image.
 
 ### 当前范围 {#packaging-limits}
 
-- 没有生成启动包
+- No accepted physical DRAM map, final boot image or device execution is asserted.
 
 ### 下一步 {#packaging-next_action}
 
-- 保持禁用打包，等待安全性与平台评估
+- Check each build stage and retain only source-built products and hashes.
 
 ### 证据 {#packaging-evidence}
 
-- `source`: [boot 内核体相同，vendor\_boot DTB 偏移有差异](https://github.com/Logic-Studio/UniXNU-madrid/blob/2878878bb0aa69ca3aa23d5c31dcd0171b9297ca/docs/hardware.md)
+- `source`: [The 96 MiB partition leaves 65536 bytes beyond the configured maximum. The upstream packaging limit caps ASCII arguments at 999 bytes.](https://github.com/Logic-Studio/UniXNU-madrid/blob/f16845f2cc540dff22e35c11809ffc86f427178e/package/check.py)
+- `host`: [The AArch64 EFI boot service driver passed the PE check at 48640 bytes and SHA-256 c051278be36da025f094e1802e1d597462cc072454ccf4dfa11cf10e15bcf343.](https://github.com/Logic-Studio/UniXNU-madrid/actions/runs/52124664241/job/161177323205)
+  Command: <code>bash tools/build.sh package</code>. Revision: `c23ee297da5cc966886bfaf3de120ac9d6226582`.
+- `host`: [A newly built arm64e fixture passed strict codesign verification with 16384-byte pages.](https://github.com/Logic-Studio/UniXNU-madrid/actions/runs/52127360940/job/161185899101)
+  Command: <code>bash tools/build.sh signing</code>. Revision: `5647a5018f40ec169c7a880fb4f01b457fa70dbd`.
+- `host`: [The 35-component strict profile on Xcode 26.6 reported six unresolved references across AppleARMPlatform, AppleImage4 and Image4. Candidate publication remained disabled.](https://github.com/Logic-Studio/UniXNU-madrid/actions/runs/52132877822/job/161203617312)
+  Command: <code>bash tools/build.sh prelink</code>. Revision: `9b49663af41c8f8493102e0c341c5ac82538ae8a`.
+- `host`: [Passed the native kernel FAT and EDK II transport test on macOS. No board memory handoff, Android image or hardware boot was attempted.](https://github.com/Logic-Studio/UniXNU-madrid/actions/runs/52139069457/job/161223484616)
+  Command: <code>bash tools/build.sh volume</code>. Revision: `4c6afa0ecb5a041cd83c5bd4072f3ff70430bcfc`.
+- `host`: [All 35 dependencies and the independent 9-component framework check linked without missing references. Windows repeated both reports and the 93798400-byte Mach-O hash bfde6c5aa5f5581319a84a4772cc55c29040ae164e31518252b43d6227f4404a. No runtime qualification.](https://github.com/Logic-Studio/UniXNU-madrid/actions/runs/52140270491/job/161227354592)
+  Command: <code>bash tools/build.sh prelink &amp;&amp; bash tools/build.sh frameworks</code>. Revision: `3b274ce9e75f3ef35e8d87ef4b304e18569b67ff`.
 
 ## 诊断 {#diagnostics}
 
-`host-verified`
+`implemented`
 
 ### 硬件与依赖 {#diagnostics-inputs}
 
-- Python 3.12 与 JSON 摘要
+- Offline stock reconstruction fixtures, generated DTB and portable drivers.
 
 ### 配置 {#diagnostics-configuration}
 
-- 默认离线回归，显式启用真机只读采集
+- Separate host checks from arm64e object audits and from device evidence.
 
 ### 操作步骤 {#diagnostics-procedure}
 
-- python3 tools/test\_hardware.py -v
+- Run the mandatory Python suite and native driver tests on clean inputs.
 
 ### 开发经验 {#diagnostics-findings}
 
-- QEMU virt 中两组内核进入 trust\_cache\_runtime\_init 后 panic。模拟 ADT 补充 AAPL,phandle。检查 D93AP 摘要、chained fixups 和 XnuPrelink 组件，归档上游 OS 补丁依赖，检查 DarwinBoot 组件和 v4 封装配置，记录上游提交，基线强校验补丁顺序和摘要，新提交报告差异，另有五组板级 DTB 和模拟 ADT 检查
+- The driver tests cover 60000/1001 rates, the exact APV ceiling, portrait geometry, excess macroblocks, wrong SIDs and overflowing data ranges. A separate real-input run rejected 24 malformed codec XMLs. The virtual fixture keeps the original validation driver.
 
 ### 完成条件 {#diagnostics-completion}
 
-- 回归测试稳定通过且不需要原厂数据
+- Pass the pre-push hardware suite and coverage checker.
 
 ### 当前范围 {#diagnostics-limits}
 
-- 没有跨重启或自定义固件启动验证
+- The host callbacks never access a real controller.
 
 ### 下一步 {#diagnostics-next_action}
 
-- 核对 Image4 与 AMFI 注册、控制台和虚拟中断，再补充跨启动周期的独立证据
+- Add captured hardware traces only after confirming the device identity.
 
 ### 证据 {#diagnostics-evidence}
 
-- `host`: [21 项离线测试通过，另有五组板级 DTB 和模拟 ADT 检查](https://github.com/Logic-Studio/UniXNU-madrid/blob/2878878bb0aa69ca3aa23d5c31dcd0171b9297ca/tools/test_hardware.py)
-  Command: <code>python3 tools/test_hardware.py -v</code>. Revision: `6181540eca6c462b00406f0cec5f4288514527e0`.
-- `host`: [25 项回归通过。另在 QEMU virt 复测两份最小集合，进入内核启动线程后在信任缓存初始化时 panic](https://github.com/Logic-Studio/UniXNU-madrid/blob/2878878bb0aa69ca3aa23d5c31dcd0171b9297ca/docs/collection.md)
-  Command: <code>python3 tools/test_hardware.py -v</code>. Revision: `271650a256ba40daa01e7e67990965a64790619e`.
+- `source`: [Invalid phandles, mismatched capacities, malformed payloads and unsupported orientations fail closed.](https://github.com/Logic-Studio/UniXNU-madrid/blob/f16845f2cc540dff22e35c11809ffc86f427178e/tools/test_hardware.py)
+- `host`: [Nine dependencies of IOStorageFamily, IOAudio2Family and IOSurface linked in memory with no unresolved references. This did not qualify a complete system or produce an image.](https://github.com/Logic-Studio/UniXNU-madrid/actions/runs/52132877822/job/161203617312)
+  Command: <code>bash tools/build.sh frameworks</code>. Revision: `9b49663af41c8f8493102e0c341c5ac82538ae8a`.
+- `host`: [Both x86\_64 and AArch64 passed AddressSanitizer, UndefinedBehaviorSanitizer, driver fixtures, 34 hardware checks and 54 metal schema/plan tests. Neither job runs XNU.](https://github.com/Logic-Studio/UniXNU-madrid/actions/runs/52145222653)
+  Command: <code>python3 tools/test_drivers.py</code>. Revision: `422171f21ce5bfced4f94b7d6b5dc58b4b204a6e`.
+
+## camera {#camera}
+
+`implemented`
+
+### 硬件与依赖 {#camera-inputs}
+
+- Four GENI I2C sensor endpoints, nine module configurations, three flash sources and one PMH0101 emitter.
+
+### 配置 {#camera-configuration}
+
+- Join each bus, 7-bit address, CSI PHY, measured ID register and value with a provider-verified module suffix. Require a matching flash name before arbitration.
+
+### 操作步骤 {#camera-procedure}
+
+- Run tools/test\_camera.py with the verified OTA and EROFS reader, then exercise the portable camera and shared LED tests.
+
+### 开发经验 {#camera-findings}
+
+- All nine camera identity records remain unchanged in the 55-file inventory. The video check does not infer camera capabilities or LED authorization from codec dimensions.
+
+### 完成条件 {#camera-completion}
+
+- Validate CSI PHY selection, frame capture and paired current limits.
+
+### 当前范围 {#camera-limits}
+
+- No physical calibration identity, CSI timing, power sequence, temperature cutoff, ISP or exposure control has been verified.
+
+### 下一步 {#camera-next_action}
+
+- Validate the installed modules and rail ownership against read-only Madrid data before any activation.
+
+### 证据 {#camera-evidence}
+
+- `source`: [Two sensors share address 0x10 on different GENI I2C controllers.](https://github.com/Logic-Studio/UniXNU-madrid/blob/f16845f2cc540dff22e35c11809ffc86f427178e/dts/madrid-cameras.dtsi)
+- `host`: [Both native Linux architectures passed 35 hardware tests, all nine camera identities and the exclusive flash lease checks. No physical camera was activated.](https://github.com/Logic-Studio/UniXNU-madrid/actions/runs/52146484162)
+  Command: <code>python3 tools/test_hardware.py -v &amp;&amp; python3 tools/test_drivers.py</code>. Revision: `e752ddbefcd80a7f0e1e2d1332c1f12e133dc090`.
+
+## sensors {#sensors}
+
+`implemented`
+
+### 硬件与依赖 {#sensors-inputs}
+
+- Pinned QcomQshSensors core, fixed-point routines and SSC protocol, OTA default sensor selectors and ADSP carveouts.
+
+### 配置 {#sensors-configuration}
+
+- Bind service 400 and five default types. No axis map means discovery only. Require matching client, connection, generation, SUID and timestamp before delivering samples.
+
+### 操作步骤 {#sensors-procedure}
+
+- Exercise the upstream QMI manager with a simulated QRTR peer, then replay the factory sensor inventory through the read-only OTA inspector.
+
+### 开发经验 {#sensors-findings}
+
+- The video parser reads four vendor XML files separately from the SSC registry. SUID selection and both TCS3760 routes remain unchanged.
+
+### 完成条件 {#sensors-completion}
+
+- Confirm near and far events plus stable three-axis sampling.
+
+### 当前范围 {#sensors-limits}
+
+- No physical sensor, QRTR connection, HID publication or runtime hub calibration is verified.
+
+### 下一步 {#sensors-next_action}
+
+- Check the Art ADSP router handoff and the default live SUIDs before configuring device axes.
+
+### 证据 {#sensors-evidence}
+
+- `source`: [Proximity and vector events require service identity in addition to the message number.](https://github.com/Logic-Studio/UniXNU-madrid/blob/f16845f2cc540dff22e35c11809ffc86f427178e/drivers/Madrid.c)
+
+## video {#video}
+
+`implemented`
+
+### 硬件与依赖 {#video-inputs}
+
+- Art VIDC v2 and its video-region reservation.
+
+### 配置 {#video-configuration}
+
+- Validate AVC, HEVC and APV encode/decode plus AV1 and VP9 decode against the intersection of the four ordinary Art v2 profiles, then check three nonsecure data ranges.
+
+### 操作步骤 {#video-procedure}
+
+- Regenerate the ledger from the OTA and run the driver tests for size, block rate, bitrate, alignment and per-context buffer bounds.
+
+### 开发经验 {#video-findings}
+
+- The common modes bound each frame to 34816 blocks of 16x16 pixels. VP9 tops out at 2211840 blocks per second. Encoder and decoder limits differ. The new host checks use fractional rates without floating point and all 41 VIDC wiring comparisons still pass.
+
+### 完成条件 {#video-completion}
+
+- Validate hardware decode and encode with bounded buffers.
+
+### 当前范围 {#video-limits}
+
+- These are configuration constraints. No VPU firmware selection, pixel layout, secure media, hardware session or sustained throughput has been validated.
+
+### 下一步 {#video-next_action}
+
+- Verify IOMMU, clocks and firmware ownership before session setup.
+
+### 证据 {#video-evidence}
+
+- `source`: [The codec depends on its reserved memory and an interrupt route before any session can run.](https://github.com/Logic-Studio/UniXNU-madrid/blob/f16845f2cc540dff22e35c11809ffc86f427178e/dts/madrid.dts)
+
+## baseband {#baseband}
+
+`implemented`
+
+### 硬件与依赖 {#baseband-inputs}
+
+- Art modem PAS and five linked memory regions.
+
+### 配置 {#baseband-configuration}
+
+- Observe private snapshots of the incoming v1 SMP2P domain with distinct provider state per processor. Reject unknown features, ambiguous entries, stale sequences and the wrong local or remote PID.
+
+### 操作步骤 {#baseband-procedure}
+
+- Check stock SMEM IDs and IPCC routes. Exercise boot, edges, stable levels and restart transitions for modem and ADSP without transmitting ACKs.
+
+### 开发经验 {#baseband-findings}
+
+- Adding nonsecure VIDC limits changed no remote mailbox or image entry. The modem and ADSP checks, 86 PAS segments and read-only SMP2P tests passed.
+
+### 完成条件 {#baseband-completion}
+
+- Validate a supported modem handoff and transport.
+
+### 当前范围 {#baseband-limits}
+
+- The observer requires a stable provider copy and explicit state reset on link loss. It cannot authorize PAS, acknowledge restart, report a working baseband or activate RF.
+
+### 下一步 {#baseband-next_action}
+
+- Confirm the authorized modem handoff and IPC provider.
+
+### 证据 {#baseband-evidence}
+
+- `source`: [The modem and ADSP have different PAS regions and cannot share a firmware tuple.](https://github.com/Logic-Studio/UniXNU-madrid/blob/f16845f2cc540dff22e35c11809ffc86f427178e/firmware.toml)
+- `host`: [The AArch64 runner passed SMP2P malformed header, route, sample order and restart tests. No hardware messages sent.](https://github.com/Logic-Studio/UniXNU-madrid/actions/runs/52145222653/job/161243179911)
+  Command: <code>python3 tools/test_drivers.py</code>. Revision: `422171f21ce5bfced4f94b7d6b5dc58b4b204a6e`.
 
 </div>
