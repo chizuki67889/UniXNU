@@ -21,8 +21,14 @@ def node(name, properties=(), children=()):
     return result + b''.join(children)
 
 
-def empty_nvram_proxy():
-    """Encode the volatile CHRP bank consumed by IODTNVRAM."""
+def empty_nvram_proxy(variables=None):
+    """Encode the volatile CHRP bank consumed by IODTNVRAM.
+
+    The common partition is a NUL-terminated ``name=value`` list, as
+    IONVRAMCHRPHandler::unserializeVariables reads it.  The boot proxy has no
+    system partition, so a system-GUID lookup is translated to the Apple NVRAM
+    GUID and finds a variable stored here.
+    """
     def header(name, size):
         raw = bytearray(struct.pack('<BBH12s', 0x70, 0, size // 16, name))
         checksum = sum(raw)
@@ -36,6 +42,15 @@ def empty_nvram_proxy():
     image[32:48] = header(b'common', 16 + 2048)
     free_at = 32 + 16 + 2048
     image[free_at:free_at + 16] = header(b'free', len(image) - free_at)
+    encoded = b''
+    for name, value in (variables or {}).items():
+        name, value = str(name), str(value)
+        if '=' in name or '\0' in name or '\0' in value:
+            raise Error(f'CHRP NVRAM variable {name!r} cannot contain "=" in its name or NUL bytes')
+        encoded += name.encode() + b'=' + value.encode() + b'\0'
+    if len(encoded) > 2048:
+        raise Error('CHRP NVRAM common variables exceed the 2048-byte partition')
+    image[48:48 + len(encoded)] = encoded
     struct.pack_into('<I', image, 16, zlib.adler32(image[20:]))
     return [('nvram-bank-size', struct.pack('<I', len(image))),
             ('nvram-bank-count', struct.pack('<I', 1)),
@@ -341,7 +356,7 @@ def generate(dtb, config, *, unique_chip_id=None, data=False, trust=False, addon
         raise Error('payload.dram_size differs from the hardware DTS')
     # xnu-12377 takes 4 x 64 seed bytes on ARM and panics with fewer; older kernels read the first 64.
     chosen = [('random-seed', os.urandom(256)), ('dram-base', struct.pack('<Q', dram_base)),
-              ('dram-size', struct.pack('<Q', dram_size)), *empty_nvram_proxy()]
+              ('dram-size', struct.pack('<Q', dram_size)), *empty_nvram_proxy(options.get('nvram'))]
     if unique_chip_id:
         seed = int(str(unique_chip_id), 16)
         chip = int(str(options['chip_id']), 16)

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Restore omitted DriverKit headers from Apple's earlier Darwin 23 source."""
 import concurrent.futures
+import base64
 import hashlib
 import http.client
 import json
@@ -96,7 +97,21 @@ def restore(entry, destination=DESTINATION, tag=TAG):
     target = destination / name
     if target.exists():
         return None
-    data = fetch(entry['download_url'])
+    try:
+        data = fetch(entry['download_url'])
+    except urllib.error.HTTPError as error:
+        if error.code != 503:
+            raise
+        owner, repository, version, relative = urllib.parse.urlsplit(
+            entry['download_url']).path.lstrip('/').split('/', 3)
+        if f'{owner}/{repository}' != 'apple-oss-distributions/xnu' or version != tag:
+            raise
+        url = ('https://api.github.com/repos/apple-oss-distributions/xnu/contents/'
+               f'{urllib.parse.quote(relative, safe="/")}?ref={urllib.parse.quote(tag, safe="")}')
+        payload = json.loads(fetch(url))
+        if payload.get('encoding') != 'base64':
+            raise
+        data = base64.b64decode(payload['content'])
     digest = hashlib.sha1(b'blob ' + str(len(data)).encode() + b'\0' + data).hexdigest()
     if digest != entry['sha']:
         raise ValueError(f'Git blob hash mismatch: {entry["name"]}')
